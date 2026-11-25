@@ -100,6 +100,7 @@ body{font-family:'Hind','Noto Sans Devanagari','Noto Sans',sans-serif;color:var(
 .sq.big{display:block;margin:3px auto 0}
 .sub{color:var(--mut);font-size:10.5px;margin-top:3px;font-style:italic}
 .content{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;padding:4px 1mm 0}
+.ph.inl{margin:14px 0 8px}.content>.ph.inl:first-child{margin-top:0}
 .pf{position:relative;flex:0 0 19mm;display:flex;align-items:flex-start;justify-content:space-between;font-size:9.5px;color:var(--mut);padding:2.5mm 1mm 0;border-top:1.4px solid var(--gold);margin-top:2mm}
 .pn{position:relative;isolation:isolate;display:inline-flex;width:28px;height:28px;align-items:center;justify-content:center;color:var(--mar);font-size:10px;font-weight:700}
 .pn:before{content:'';position:absolute;inset:4px;transform:rotate(45deg);border:1px solid var(--gold);background:#fff;z-index:-1}
@@ -160,8 +161,85 @@ p{margin:0 0 7px;text-align:justify}
 .cover .method{position:absolute;bottom:17mm;left:0;right:0;font-size:9.5px;color:#c9ab7a;letter-spacing:.5px}
 `;
 
-// Moves overflowing blocks to continuation pages, then numbers pages
-const PAGINATE = `function __paginate(){let n=0;for(let g=0;g<400;g++){const pages=[...document.querySelectorAll('.page:not(.cover)')];const p=pages.find(x=>{const c=x.querySelector('.content');return c&&!x.dataset.stuck&&c.scrollHeight>c.clientHeight+1});if(!p)break;const c=p.querySelector('.content');let nx=p.nextElementSibling;if(!nx||nx.dataset.cont!==p.dataset.uid){nx=p.cloneNode(true);nx.dataset.uid=p.dataset.uid+'c'+(++n);nx.dataset.cont=p.dataset.uid;nx.querySelector('.content').innerHTML='';const s=nx.querySelector('.sub');s.textContent=(s.textContent?s.textContent+' ':'')+'(contd.)';p.after(nx);}const nc=nx.querySelector('.content');const last=c.lastElementChild;if(!last){p.dataset.stuck=1;continue;}const only=c.children.length===1;const sid=last.dataset.sid||(last.dataset.sid='s'+Math.random().toString(36).slice(2));const first=nc.firstElementChild;if(last.tagName==='TABLE'&&last.tBodies[0]&&last.tBodies[0].rows.length>1&&(only||last.offsetHeight>c.clientHeight*0.35)){let t=first&&first.dataset.sid===sid?first:null;if(!t){t=last.cloneNode(false);if(last.tHead)t.appendChild(last.tHead.cloneNode(true));t.appendChild(document.createElement('tbody'));nc.prepend(t);}const rows=last.tBodies[0].rows;t.tBodies[0].prepend(rows[rows.length-1]);continue;}if((last.tagName==='UL'||last.classList.contains('callout')||last.classList.contains('prose'))&&last.children.length>1&&(only||last.offsetHeight>c.clientHeight*0.35)){let t=first&&first.dataset.sid===sid?first:null;if(!t){t=last.cloneNode(false);nc.prepend(t);}t.prepend(last.lastElementChild);continue;}if(only){p.dataset.stuck=1;continue;}nc.prepend(last);}document.querySelectorAll('.page:not(.cover) .content').forEach(c=>{let l=c.lastElementChild;const pg=c.closest('.page');const nx=pg.nextElementSibling;if(l&&/^H[34]$/.test(l.tagName)&&nx&&nx.dataset.cont===pg.dataset.uid){nx.querySelector('.content').prepend(l);}});document.querySelectorAll('.page').forEach((p,i)=>{const e=p.querySelector('.pn');if(e)e.textContent=i+1;});return document.querySelectorAll('.page').length;}`;
+// Continuous flow: every section's heading + content is poured into one stream and laid out
+// page after page, so a new section starts right below the previous one (no half-empty pages).
+// Tall tables / lists / prose are split across pages; headings stay with what follows them.
+function __paginate() {
+  const all = [...document.querySelectorAll('.page:not(.cover)')];
+  if (all.length) {
+    const first = all[0], fc = first.querySelector('.content');
+    all.forEach((p, i) => {
+      const c = p.querySelector('.content'), ph = p.querySelector('.ph');
+      if (ph) { ph.classList.add('inl'); c.prepend(ph); }
+      if (i) { while (c.firstChild) fc.appendChild(c.firstChild); p.remove(); }
+    });
+    const tpl = first.cloneNode(true); tpl.querySelector('.content').innerHTML = '';
+    const isHead = (e) => e && (/^H[2-4]$/.test(e.tagName) || e.classList.contains('ph'));
+    const splitKids = (e) => {
+      if (e.tagName === 'TABLE') return e.tBodies[0] && e.tBodies[0].rows.length > 1 ? [...e.tBodies[0].rows] : null;
+      if ((e.tagName === 'UL' || e.tagName === 'OL' || e.classList.contains('callout') || e.classList.contains('prose')) && e.children.length > 1) return [...e.children];
+      return null;
+    };
+    let cur = first;
+    for (let g = 0; g < 600; g++) {
+      const c = cur.querySelector('.content');
+      if (c.scrollHeight <= c.clientHeight + 1) break;
+      const lim = c.getBoundingClientRect().top + c.clientHeight;
+      const kids = [...c.children];
+      let i = kids.findIndex((k) => k.getBoundingClientRect().bottom > lim + 0.5);
+      if (i < 0) break;
+      const nx = tpl.cloneNode(true); cur.after(nx);
+      const nc = nx.querySelector('.content');
+      // splits a plain paragraph by words at the page edge; returns the overflow part (or null)
+      const splitP = (q) => {
+        if (q.tagName !== 'P' || q.children.length || lim - q.getBoundingClientRect().top < 40) return null;
+        const words = q.textContent.split(/\s+/), full = q.textContent;
+        let lo = 0, hi = words.length;
+        while (lo < hi) { const m = Math.ceil((lo + hi) / 2); q.textContent = words.slice(0, m).join(' '); if (q.getBoundingClientRect().bottom <= lim + 0.5) lo = m; else hi = m - 1; }
+        if (lo < 8 || lo >= words.length) { q.textContent = full; return null; }
+        q.textContent = words.slice(0, lo).join(' '); q.style.textAlignLast = 'justify';
+        const tail = q.cloneNode(false); tail.style.textAlignLast = ''; tail.textContent = words.slice(lo).join(' ');
+        return tail;
+      };
+      const k = kids[i], parts = splitKids(k);
+      let moved = false;
+      if (parts) {
+        const j = parts.findIndex((r) => r.getBoundingClientRect().bottom > lim + 0.5);
+        const minKeep = k.tagName === 'TABLE' ? 2 : (k.classList.contains('callout') && k.firstElementChild && k.firstElementChild.tagName === 'H4' ? 2 : 1);
+        const tail = j >= minKeep - 1 && j >= 0 && k.tagName !== 'TABLE' ? splitP(parts[j]) : null;
+        if (tail || j >= minKeep) {
+          const shell = k.cloneNode(false);
+          if (k.tagName === 'TABLE') { if (k.tHead) shell.appendChild(k.tHead.cloneNode(true)); const tb = document.createElement('tbody'); shell.appendChild(tb); parts.slice(j).forEach((r) => tb.appendChild(r)); }
+          else { if (tail) shell.appendChild(tail); parts.slice(tail ? j + 1 : j).forEach((r) => shell.appendChild(r)); }
+          nc.appendChild(shell);
+          kids.slice(i + 1).forEach((e) => nc.appendChild(e));
+          moved = true;
+        }
+      }
+      if (!moved) {
+        const tail = splitP(k);
+        if (tail) { nc.appendChild(tail); kids.slice(i + 1).forEach((e) => nc.appendChild(e)); moved = true; }
+      }
+      if (!moved) {
+        while (i > 0 && isHead(kids[i - 1])) i--;
+        if (i === 0) i = 1; // a single block taller than a page stays where it is
+        const rest = kids.slice(i);
+        if (!rest.length) { nx.remove(); break; }
+        rest.forEach((e) => nc.appendChild(e));
+      }
+      cur = nx;
+    }
+    // a heading never ends a page
+    document.querySelectorAll('.page:not(.cover) .content').forEach((c) => {
+      const pg = c.closest('.page'), nx = pg.nextElementSibling;
+      if (!nx || !nx.querySelector('.content')) return;
+      while (c.children.length > 1 && isHead(c.lastElementChild)) nx.querySelector('.content').prepend(c.lastElementChild);
+    });
+  }
+  document.querySelectorAll('.page').forEach((p, i) => { const e = p.querySelector('.pn'); if (e) e.textContent = i + 1; });
+  return document.querySelectorAll('.page').length;
+}
+const PAGINATE = __paginate.toString();
 
 function doc(lang, body) {
   return `<!doctype html><html lang="${lang}" class="${lang === 'hi' ? 'hi' : ''}"><head><meta charset="utf-8">

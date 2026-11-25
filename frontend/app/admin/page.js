@@ -7,7 +7,7 @@ import './admin.css';
 const A = 'am_admin';
 const aapi = (p, o = {}) => api(p, { ...o, auth: A });
 const fmt = (d) => (d ? new Date(d).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-');
-const STATUS = { pending: 'Form filled · Not paid', paid: 'Paid · Queued', generating: 'Generating', ready: 'Report ready', failed: 'Failed' };
+const STATUS = { pending: 'Form filled · Not paid', paid: 'Paid · Awaiting report', generating: 'Generating', ready: 'Report ready', failed: 'Failed' };
 const waNum = (p) => { const d = String(p || '').replace(/\D/g, ''); return d.length === 10 ? '91' + d : d; };
 
 function Login({ onIn }) {
@@ -203,6 +203,8 @@ function Settings() {
         <div className="ad-box"><h3>Report Delivery</h3>
           <label>Show report to customer after<select value={s.delivery_delay_minutes} onChange={u('delivery_delay_minutes')}>{[[0, 'Immediately'], [10, '10 minutes'], [30, '30 minutes'], [60, '1 hour'], [120, '2 hours'], [180, '3 hours'], [360, '6 hours'], [720, '12 hours'], [1440, '24 hours']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}{![0, 10, 30, 60, 120, 180, 360, 720, 1440].includes(Number(s.delivery_delay_minutes)) && <option value={s.delivery_delay_minutes}>{s.delivery_delay_minutes} minutes</option>}</select></label>
           {F('delivery_delay_minutes', 'Or custom minutes', 'number')}
+          <label className="chk"><input type="checkbox" checked={s.auto_generate !== '0'} onChange={u('auto_generate')} /> Generate report automatically with AI after payment</label>
+          {s.auto_generate === '0' && <p className="hint" style={{ color: '#b3261e' }}>AI is OFF: new paid orders wait as “Paid · Attach PDF”. Open Orders and use <b>Attach PDF</b> to upload your own report (or click Regenerate to make one with AI for that order).</p>}
           <p className="hint">The PDF is generated right after payment. Until this time the customer sees “Pandit ji is preparing your report”; the email is sent when it is released.</p>
         </div>
         <div className="ad-box"><h3>Email</h3>

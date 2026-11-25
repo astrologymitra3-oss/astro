@@ -80,7 +80,8 @@ async function markPaid(id, paymentId) {
     `UPDATE orders SET status='paid', razorpay_payment_id=COALESCE($2, razorpay_payment_id), paid_at=now(), release_at=now() + ($3::text || ' minutes')::interval, updated_at=now()
      WHERE id=$1 AND status='pending' RETURNING *`, [id, paymentId || null, String(delay)]);
   if (!o) return false;
-  enqueue(id);
+  // auto_generate=0: manual mode - no AI report; the admin attaches the PDF from the Orders page
+  if (s.auto_generate !== '0') enqueue(id);
   const { rows: [u] } = await q('SELECT name,email,phone FROM users WHERE id=$1', [o.user_id]);
   // confirmation to the customer
   if (u?.email) {
@@ -96,7 +97,8 @@ async function markPaid(id, paymentId) {
 }
 
 function start() {
-  q("SELECT id FROM orders WHERE status IN ('paid','generating') ORDER BY id").then(({ rows }) => rows.forEach((r) => enqueue(r.id))).catch(console.error);
+  // resume interrupted work; in manual mode only orders the admin already sent to AI (generating)
+  getSettings().then((s) => q(`SELECT id FROM orders WHERE status IN (${s.auto_generate === '0' ? "'generating'" : "'paid','generating'"}) ORDER BY id`)).then(({ rows }) => rows.forEach((r) => enqueue(r.id))).catch(console.error);
   setInterval(() => deliverDue().catch(console.error), 60000);
 }
 
