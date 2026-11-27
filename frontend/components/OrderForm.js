@@ -82,7 +82,7 @@ export default function OrderForm({ service }) {
     e.preventDefault();
     setErr(''); setBusy(true);
     try {
-      const input = service.form === 'match' ? { boy, girl } : p;
+      const input = service.form === 'match' ? { boy, girl, ask: p.ask } : p;
       const r = await api('/api/orders', { method: 'POST', body: { service: service.slug, language: lang, input, account: authed ? undefined : { ...acc, name: service.form === 'match' ? boy.name : p.name } } });
       if (r.token) { setToken(r.token); setAuthed(true); }
       if (!r.paid) {
@@ -121,6 +121,9 @@ export default function OrderForm({ service }) {
       )}
       {service.form === 'tarot' && (
         <label>{t('Your question', 'आपका सवाल')}<textarea required rows={3} maxLength={300} value={p.question || ''} onChange={(e) => setP({ ...p, question: e.target.value })} placeholder={t('e.g. Will my new business succeed this year?', 'जैसे: क्या इस साल मेरा नया बिज़नेस चलेगा?')} /></label>
+      )}
+      {service.form !== 'tarot' && (
+        <label>{t('Your questions (optional)', 'आपके सवाल (वैकल्पिक)')}<textarea rows={3} maxLength={600} value={p.ask || ''} onChange={(e) => setP({ ...p, ask: e.target.value })} placeholder={t('e.g. When will I get a government job? Is this year good for marriage?', 'जैसे: सरकारी नौकरी कब लगेगी? क्या इस साल शादी का योग है?')} /><small className="hint">{t('Pandit ji answers each question directly in your report.', 'पंडित जी आपकी रिपोर्ट में हर सवाल का सीधा जवाब देंगे।')}</small></label>
       )}
       {!authed && (
         <fieldset className="fs acc">

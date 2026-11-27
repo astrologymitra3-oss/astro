@@ -100,6 +100,9 @@ body{font-family:'Hind','Noto Sans Devanagari','Noto Sans',sans-serif;color:var(
 .sq.big{display:block;margin:3px auto 0}
 .sub{color:var(--mut);font-size:10.5px;margin-top:3px;font-style:italic}
 .content{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;padding:4px 1mm 0}
+.qa{margin:0 0 12px}.qa-q{display:flex;align-items:flex-start;gap:9px;font-weight:700;color:var(--mar);font-size:13px;line-height:1.45;padding:7px 10px;margin:0 0 6px;background:#fbf3e2;border-left:3px solid var(--gold)}
+.qa-q span{flex:0 0 20px;height:20px;border-radius:50%;background:var(--mar);color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.qa-q em{margin-left:auto;flex:0 0 auto;font-style:normal;font-size:9.5px;font-weight:600;color:#2f7a4a;border:0.8px solid #2f7a4a;border-radius:10px;padding:1px 7px}
 .ph.inl{margin:14px 0 8px}.content>.ph.inl:first-child{margin-top:0}
 .pf{position:relative;flex:0 0 19mm;display:flex;align-items:flex-start;justify-content:space-between;font-size:9.5px;color:var(--mut);padding:2.5mm 1mm 0;border-top:1.4px solid var(--gold);margin-top:2mm}
 .pn{position:relative;isolation:isolate;display:inline-flex;width:28px;height:28px;align-items:center;justify-content:center;color:var(--mar);font-size:10px;font-weight:700}
@@ -177,7 +180,7 @@ function __paginate() {
     const isHead = (e) => e && (/^H[2-4]$/.test(e.tagName) || e.classList.contains('ph'));
     const splitKids = (e) => {
       if (e.tagName === 'TABLE') return e.tBodies[0] && e.tBodies[0].rows.length > 1 ? [...e.tBodies[0].rows] : null;
-      if ((e.tagName === 'UL' || e.tagName === 'OL' || e.classList.contains('callout') || e.classList.contains('prose')) && e.children.length > 1) return [...e.children];
+      if ((e.tagName === 'UL' || e.tagName === 'OL' || e.classList.contains('callout') || e.classList.contains('qa') || e.classList.contains('prose')) && e.children.length > 1) return [...e.children];
       return null;
     };
     let cur = first;
@@ -205,7 +208,7 @@ function __paginate() {
       let moved = false;
       if (parts) {
         const j = parts.findIndex((r) => r.getBoundingClientRect().bottom > lim + 0.5);
-        const minKeep = k.tagName === 'TABLE' ? 2 : (k.classList.contains('callout') && k.firstElementChild && k.firstElementChild.tagName === 'H4' ? 2 : 1);
+        const minKeep = k.tagName === 'TABLE' ? 2 : (k.firstElementChild && (k.firstElementChild.tagName === 'H4' || k.firstElementChild.classList.contains('qa-q')) ? 2 : 1);
         const tail = j >= minKeep - 1 && j >= 0 && k.tagName !== 'TABLE' ? splitP(parts[j]) : null;
         if (tail || j >= minKeep) {
           const shell = k.cloneNode(false);

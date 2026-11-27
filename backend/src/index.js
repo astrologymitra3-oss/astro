@@ -49,16 +49,19 @@ async function cleanPerson(p, needBirth = true) {
 }
 async function cleanInput(s, input) {
   input = input || {};
-  if (s.form === 'match') return { boy: await cleanPerson(input.boy), girl: await cleanPerson(input.girl) };
+  const ask = str(input.ask, 600);
+  if (s.form === 'match') return { boy: await cleanPerson(input.boy), girl: await cleanPerson(input.girl), ...(ask && { ask }) };
   if (s.form === 'numerology') {
     const o = await cleanPerson(input, false);
     if (!/[a-z]/i.test(o.name)) throw fail(400, 'Please write the name in English letters for numerology');
+    if (ask) o.ask = ask;
     return o;
   }
   if (s.form === 'tarot') return { ...(await cleanPerson(input, false)), question: str(input.question, 300) };
   const o = await cleanPerson(input);
   if (s.extra?.includes('year')) { const y = Number(input.year); if (y >= 1900 && y <= 2100) o.year = y; }
   if (s.extra?.includes('problem')) { if (!PROBLEMS[input.problem]) throw fail(400, 'Please choose your concern'); o.problem = input.problem; }
+  if (ask) o.ask = ask;
   return o;
 }
 
